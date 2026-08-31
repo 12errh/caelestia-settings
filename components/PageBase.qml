@@ -8,12 +8,20 @@ Item {
     property string title: ""
     property string subtitle: ""
     default property alias content: contentCol.data
+    property alias overlay: overlaySlot.data
     property alias flick: flick
 
     readonly property int cappedWidth: Math.min(800, width)
 
     implicitWidth: parent ? parent.width : 0
     implicitHeight: parent ? parent.height : 0
+
+    // popups/dialogs declared via `overlay:` parent here, above the flickable
+    Item {
+        id: overlaySlot
+        anchors.fill: parent
+        z: 100
+    }
 
     Column {
         id: header
