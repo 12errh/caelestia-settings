@@ -15,26 +15,98 @@ Singleton {
     property bool shellLoaded: false
 
     function backup(name) {
-        Quickshell.execDetached(["sh", "-c",
-            `mkdir -p '${root.backupDir}' && cp -a '${name}' '${root.backupDir}/$(date +%Y%m%d-%H%M%S)-$(basename '${name}')'`]);
+        const d = new Date();
+        const pad = n => String(n).padStart(2, "0");
+        const stamp = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+        const dest = `${root.backupDir}/${stamp}-${name.split("/").pop()}`;
+        Quickshell.execDetached(["sh", "-c", `mkdir -p '${root.backupDir}' && cp -a '${name}' '${dest}'`]);
     }
 
     function saveShell() {
+        if (!shellLoaded || !shellConfig)
+            return;
+        saveTimer.restart();
+    }
+
+    function saveShellNow() {
+        if (!shellLoaded || !shellConfig)
+            return;
         backup(`${home}/.config/caelestia/shell.json`);
         shellFile.setText(JSON.stringify(shellConfig, null, 4));
         toast("shell.json saved — shell reloads automatically");
     }
 
+    Timer {
+        id: saveTimer
+        interval: 400
+        onTriggered: root.saveShellNow()
+    }
+
+    function flush() {
+        if (saveTimer.running) {
+            saveTimer.stop();
+            saveShellNow();
+        }
+    }
+
     function setCfg(path, value) {
+        if (!shellLoaded || !shellConfig)
+            return;
         const parts = path.split(".");
-        let o = shellConfig;
+        const c = JSON.parse(JSON.stringify(shellConfig));
+        let o = c;
         for (let i = 0; i < parts.length - 1; i++) {
             if (typeof o[parts[i]] !== "object" || o[parts[i]] === null)
                 o[parts[i]] = {};
             o = o[parts[i]];
         }
         o[parts[parts.length - 1]] = value;
+        shellConfig = c;
         saveShell();
+    }
+
+    function getCfg(path, fallback) {
+        let o = shellConfig;
+        if (!o)
+            return fallback;
+        for (const p of path.split(".")) {
+            if (o == null || typeof o !== "object" || !(p in o))
+                return fallback;
+            o = o[p];
+        }
+        return o === undefined ? fallback : o;
+    }
+
+    function setInArray(arrayPath, id, key, value) {
+        if (!shellLoaded || !shellConfig)
+            return;
+        const c = JSON.parse(JSON.stringify(shellConfig));
+        const parts = arrayPath.split(".");
+        let o = c;
+        for (let i = 0; i < parts.length - 1; i++) {
+            if (typeof o[parts[i]] !== "object" || o[parts[i]] === null)
+                return;
+            o = o[parts[i]];
+        }
+        const list = o[parts[parts.length - 1]];
+        if (!Array.isArray(list))
+            return;
+        for (const e of list)
+            if (e?.id === id) {
+                e[key] = value;
+                shellConfig = c;
+                saveShell();
+                return;
+            }
+    }
+
+    function isInArray(arrayPath, id, key, fallback) {
+        const arr = getCfg(arrayPath, []);
+        if (Array.isArray(arr))
+            for (const e of arr)
+                if (e?.id === id && e[key] !== undefined)
+                    return !!e[key];
+        return fallback;
     }
 
     // ---- keybinds -----------------------------------------------------------
@@ -54,7 +126,10 @@ Singleton {
     function normMods(mods, vars) {
         const out = new Set();
         mods.trim().split(/\s+/).filter(Boolean).forEach(m => {
-            if (vars[m]) return normMods(vars[m], vars).forEach(x => out.add(x));
+            if (vars[m]) {
+                normMods(vars[m], vars).split("+").filter(Boolean).forEach(x => out.add(x));
+                return;
+            }
             out.add(m.toUpperCase());
         });
         return [...out].sort().join("+");
@@ -121,6 +196,7 @@ Singleton {
     signal toast(string msg)
 
     function reloadHyprland() {
+        hyprctlReload.running = false;
         hyprctlReload.command = ["hyprctl", "reload"];
         hyprctlReload.running = true;
     }

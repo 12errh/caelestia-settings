@@ -1,126 +1,115 @@
 import QtQuick
-import QtQuick.Controls
 import ".."
 import "../components"
 
-Column {
-    id: root
-    spacing: 14
+PageBase {
+    id: page
 
-    PageHeader {
-        title: "Appearance"
-        subtitle: "shell.json · the shell reloads live when you save"
+    title: "Appearance"
+    subtitle: "shell.json · the shell reloads live when you save"
+
+    SectionHeader { text: "Transparency"; first: true }
+
+    SettingRow {
+        first: true
+        label: "Enable transparency"
+        subtext: "Applies to the shell's surfaces"
+        Toggle {
+            checked: Store.getCfg("appearance.transparency.enabled", false)
+            onToggled: checked => Store.setCfg("appearance.transparency.enabled", checked)
+        }
+    }
+    SettingRow {
+        label: "Base"
+        subtext: "Desktop background opacity"
+        Stepper {
+            from: 0; to: 100; stepSize: 5
+            suffix: "%"
+            value: Math.round(Store.getCfg("appearance.transparency.base", 0.85) * 100)
+            onModified: v => Store.setCfg("appearance.transparency.base", v / 100)
+        }
+    }
+    SettingRow {
+        last: true
+        label: "Layers"
+        subtext: "Bar / drawer opacity"
+        Stepper {
+            from: 0; to: 100; stepSize: 5
+            suffix: "%"
+            value: Math.round(Store.getCfg("appearance.transparency.layers", 0.4) * 100)
+            onModified: v => Store.setCfg("appearance.transparency.layers", v / 100)
+        }
     }
 
-    ScrollView {
-        width: parent.width
-        height: parent.height - root.spacing - 40
-        contentWidth: availableWidth
-        clip: true
+    SectionHeader { text: "Scales" }
 
-        Column {
-            width: parent.width
-            spacing: 14
+    SettingRow {
+        first: true
+        label: "Rounding"
+        subtext: "Corner radius scale"
+        Stepper {
+            from: 0; to: 400; stepSize: 5
+            suffix: "%"
+            value: Math.round(Store.getCfg("appearance.rounding.scale", 1) * 100)
+            onModified: v => Store.setCfg("appearance.rounding.scale", v / 100)
+        }
+    }
+    SettingRow {
+        label: "Spacing"
+        subtext: "Layout spacing scale"
+        Stepper {
+            from: 0; to: 400; stepSize: 5
+            suffix: "%"
+            value: Math.round(Store.getCfg("appearance.spacing.scale", 1) * 100)
+            onModified: v => Store.setCfg("appearance.spacing.scale", v / 100)
+        }
+    }
+    SettingRow {
+        label: "Animation duration"
+        subtext: "Higher is slower and smoother"
+        Stepper {
+            from: 0; to: 500; stepSize: 5
+            suffix: "%"
+            value: Math.round(Store.getCfg("appearance.anim.durations.scale", 1) * 100)
+            onModified: v => Store.setCfg("appearance.anim.durations.scale", v / 100)
+        }
+    }
+    SettingRow {
+        last: true
+        label: "Font size"
+        subtext: "Text scale across the shell"
+        Stepper {
+            from: 50; to: 200; stepSize: 5
+            suffix: "%"
+            value: Math.round(Store.getCfg("appearance.font.scale", 1) * 100)
+            onModified: v => Store.setCfg("appearance.font.scale", v / 100)
+        }
+    }
 
-            Card {
-                title: "Transparency"
-                SettingRow {
-                    label: "Enable transparency"
-                    control: Toggle {
-                        checked: State.shellConfig?.appearance?.transparency?.enabled ?? false
-                        onToggled: {
-                            State.setCfg("appearance.transparency.enabled", checked);
-                            State.saveShell();
-                        }
-                    }
-                }
-                SettingRow {
-                    label: "Base"
-                    desc: "Desktop background opacity"
-                    control: NumBox {
-                        from: 0; to: 100; stepSize: 5
-                        value: Math.round((State.shellConfig?.appearance?.transparency?.base ?? 0.85) * 100)
-                        onValueModified: {
-                            State.setCfg("appearance.transparency.base", value / 100);
-                            State.saveShell();
-                        }
-                    }
-                }
-                SettingRow {
-                    label: "Layers"
-                    desc: "Bar / drawer opacity"
-                    control: NumBox {
-                        from: 0; to: 100; stepSize: 5
-                        value: Math.round((State.shellConfig?.appearance?.transparency?.layers ?? 0.4) * 100)
-                        onValueModified: {
-                            State.setCfg("appearance.transparency.layers", value / 100);
-                            State.saveShell();
-                        }
-                    }
-                }
-            }
+    SectionHeader { text: "Fonts" }
 
-            Card {
-                title: "Scales"
-                SettingRow {
-                    label: "Rounding scale"
-                    control: NumBox {
-                        from: 1; to: 400; stepSize: 5
-                        value: (State.shellConfig?.appearance?.rounding?.scale ?? 1) * 100
-                        onValueModified: { State.setCfg("appearance.rounding.scale", value / 100); }
-                    }
-                }
-                SettingRow {
-                    label: "Spacing scale"
-                    control: NumBox {
-                        from: 1; to: 400; stepSize: 5
-                        value: (State.shellConfig?.appearance?.spacing?.scale ?? 1) * 100
-                        onValueModified: { State.setCfg("appearance.spacing.scale", value / 100); }
-                    }
-                }
-                SettingRow {
-                    label: "Animation duration scale"
-                    desc: "> 1 = slower, smoother (yours: 1.4)"
-                    control: NumBox {
-                        from: 1; to: 500; stepSize: 5
-                        value: (State.shellConfig?.appearance?.anim?.durations?.scale ?? 1) * 100
-                        onValueModified: { State.setCfg("appearance.anim.durations.scale", value / 100); }
-                    }
-                }
-                SettingRow {
-                    label: "Font scale"
-                    control: NumBox {
-                        from: 50; to: 200; stepSize: 1
-                        value: Math.round((State.shellConfig?.appearance?.font?.scale ?? 1) * 100)
-                        onValueModified: { State.setCfg("appearance.font.scale", value / 100); }
-                    }
-                }
-            }
+    SettingRow {
+        first: true
+        label: "Body font"
+        subtext: "Used for general UI text"
+        FontField { path: "appearance.font.body.family" }
+    }
+    SettingRow {
+        last: true
+        label: "Mono font"
+        subtext: "Used for code and keys"
+        FontField { path: "appearance.font.mono.family" }
+    }
 
-            Card {
-                title: "Fonts"
-                SettingRow {
-                    label: "Body font"
-                    control: TextInput {
-                        text: State.shellConfig?.appearance?.font?.body?.family ?? ""
-                        color: Theme.onSurface; font.pixelSize: 12
-                        width: 180
-                        onEditingFinished: root ? null : null
-                        onAccepted: { State.setCfg("appearance.font.body.family", text); focus = false; }
-                        Rectangle { anchors.fill: parent; radius: 10; color: Theme.surfaceHighest; z: -1 }
-                    }
-                }
-                SettingRow {
-                    label: "Mono font"
-                    control: TextInput {
-                        text: State.shellConfig?.appearance?.font?.mono?.family ?? ""
-                        color: Theme.onSurface; font.pixelSize: 12
-                        width: 180
-                        onAccepted: { State.setCfg("appearance.font.mono.family", text); focus = false; }
-                        Rectangle { anchors.fill: parent; radius: 10; color: Theme.surfaceHighest; z: -1 }
-                    }
-                }
-            }
+    component FontField: TextField {
+        id: ff
+        property string path: ""
+        width: 200
+        placeholder: "family name"
+        text: Store.getCfg(ff.path, "")
+        onAccepted: t => {
+            Store.setCfg(ff.path, t.trim());
+            ff.focus = false;
         }
     }
 }

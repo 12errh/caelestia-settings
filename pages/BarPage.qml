@@ -1,99 +1,146 @@
 import QtQuick
-import QtQuick.Controls
 import ".."
 import "../components"
 
-Column {
-    id: root
-    spacing: 14
+PageBase {
+    title: "Bar & Panels"
+    subtitle: "shell.json · bar layout, workspaces, clock and tray"
 
-    PageHeader { title: "Bar & Panels"; subtitle: "shell.json · bar layout, workspaces, status icons" }
+    SectionHeader { text: "Bar entries (left to right)"; first: true }
 
-    function toggleIn(path, id, key) {
-        const arr = path;
-        for (let i = 0; i < arr.length; i++)
-            if (arr[i].id === id) { arr[i][key] = !arr[i][key]; State.saveShell(); return; }
+    Repeater {
+        model: Store.getCfg("bar.entries", [])
+
+        delegate: SettingRow {
+            id: entryRow
+            required property var modelData
+            required property int index
+
+            readonly property var entries: Store.getCfg("bar.entries", [])
+            readonly property int count: entries.length
+
+            first: index === 0
+            last: index === count - 1
+
+            label: modelData.id ?? "?"
+            subtext: modelData.id === "spacer" ? "Fixed spacing" : ""
+
+            Toggle {
+                visible: entryRow.modelData.id !== "spacer"
+                checked: entryRow.modelData.enabled ?? false
+                onToggled: checked => Store.setInArray("bar.entries", entryRow.modelData.id, "enabled", checked)
+            }
+        }
     }
 
-    function isIn(path, id, key) {
-        for (let i = 0; i < path.length; i++)
-            if (path[i].id === id) return !!path[i][key];
-        return false;
+    SectionHeader { text: "Workspaces" }
+
+    SettingRow {
+        first: true
+        label: "Shown workspaces"
+        subtext: "Number of workspace buttons"
+        Stepper {
+            from: 1; to: 10; stepSize: 1
+            value: Store.getCfg("bar.workspaces.shown", 5)
+            onModified: v => Store.setCfg("bar.workspaces.shown", Math.round(v))
+        }
+    }
+    SettingRow {
+        label: "Show window icons"
+        subtext: "Window icons on workspace buttons"
+        Toggle {
+            checked: Store.getCfg("bar.workspaces.showWindows", true)
+            onToggled: checked => Store.setCfg("bar.workspaces.showWindows", checked)
+        }
+    }
+    SettingRow {
+        last: true
+        label: "Active indicator"
+        subtext: "Highlight the active workspace"
+        Toggle {
+            checked: Store.getCfg("bar.workspaces.activeIndicator", true)
+            onToggled: checked => Store.setCfg("bar.workspaces.activeIndicator", checked)
+        }
     }
 
-    ScrollView {
-        width: parent.width
-        height: parent.height - root.spacing - 40
-        contentWidth: availableWidth
-        clip: true
+    SectionHeader { text: "Behaviour" }
 
-        Column {
-            width: parent.width
-            spacing: 14
-
-            Card {
-                title: "Bar entries (top to bottom)"
-                Repeater {
-                    model: ["logo", "workspaces", "activeWindow", "tray", "clock", "statusIcons", "power"]
-                    delegate: SettingRow {
-                        required property string modelData
-                        label: modelData
-                        control: Toggle {
-                            checked: root.isIn(State.shellConfig?.bar?.entries ?? [], modelData, "enabled")
-                            onToggled: root.toggleIn(State.shellConfig?.bar.entries, modelData, "enabled")
-                        }
-                    }
-                }
+    SettingRow {
+        first: true
+        label: "Persistent bar"
+        subtext: "Keep the bar visible while no windows are open"
+        Toggle {
+            checked: Store.getCfg("bar.persistent", true)
+            onToggled: checked => Store.setCfg("bar.persistent", checked)
+        }
+    }
+    SettingRow {
+        label: "Show on hover"
+        subtext: "Reveal hidden bar on hover"
+        Toggle {
+            checked: Store.getCfg("bar.showOnHover", true)
+            onToggled: checked => Store.setCfg("bar.showOnHover", checked)
+        }
+    }
+    SettingRow {
+        last: true
+        label: "Popouts"
+        subtext: "Click-to-open popouts for tray and status"
+        Toggle {
+            checked: Store.getCfg("bar.popouts.tray", true)
+            onToggled: checked => {
+                Store.setCfg("bar.popouts.tray", checked);
+                Store.setCfg("bar.popouts.statusIcons", checked);
+                Store.setCfg("bar.popouts.activeWindow", checked);
             }
+        }
+    }
 
-            Card {
-                title: "Status icons"
-                Repeater {
-                    model: ["network", "bluetooth", "battery", "lockStatus", "audio", "microphone", "kbLayout"]
-                    delegate: SettingRow {
-                        required property string modelData
-                        label: modelData
-                        control: Toggle {
-                            checked: root.isIn(State.shellConfig?.bar?.statusIcons ?? [], modelData, "enabled")
-                            onToggled: root.toggleIn(State.shellConfig?.bar.statusIcons, modelData, "enabled")
-                        }
-                    }
-                }
-            }
+    SectionHeader { text: "Clock" }
 
-            Card {
-                title: "Workspaces"
-                SettingRow {
-                    label: "Shown workspaces"
-                    control: NumBox {
-                        from: 1; to: 10
-                        value: State.shellConfig?.bar?.workspaces?.shown ?? 5
-                        onValueModified: { State.setCfg("bar.workspaces.shown", value); }
-                    }
-                }
-                SettingRow {
-                    label: "Persistent bar"
-                    desc: "Keep the bar visible while no windows are open"
-                    control: Toggle {
-                        checked: State.shellConfig?.bar?.persistent ?? true
-                        onToggled: { State.setCfg("bar.persistent", checked); }
-                    }
-                }
-                SettingRow {
-                    label: "Show on hover"
-                    control: Toggle {
-                        checked: State.shellConfig?.bar?.showOnHover ?? false
-                        onToggled: { State.setCfg("bar.showOnHover", checked); }
-                    }
-                }
-                SettingRow {
-                    label: "Show window icons"
-                    control: Toggle {
-                        checked: State.shellConfig?.bar?.workspaces?.showWindows ?? false
-                        onToggled: { State.setCfg("bar.workspaces.showWindows", checked); }
-                    }
-                }
-            }
+    SettingRow {
+        first: true
+        label: "Show date"
+        Toggle {
+            checked: Store.getCfg("bar.clock.showDate", false)
+            onToggled: checked => Store.setCfg("bar.clock.showDate", checked)
+        }
+    }
+    SettingRow {
+        label: "Show icon"
+        Toggle {
+            checked: Store.getCfg("bar.clock.showIcon", true)
+            onToggled: checked => Store.setCfg("bar.clock.showIcon", checked)
+        }
+    }
+    SettingRow {
+        last: true
+        label: "Background"
+        subtext: "Give the clock a rounded background"
+        Toggle {
+            checked: Store.getCfg("bar.clock.background", false)
+            onToggled: checked => Store.setCfg("bar.clock.background", checked)
+        }
+    }
+
+    SectionHeader { text: "Active window" }
+
+    SettingRow {
+        first: true
+        label: "Compact"
+        subtext: "Only show the window title"
+        Toggle {
+            checked: Store.getCfg("bar.activeWindow.compact", false)
+            onToggled: checked => Store.setCfg("bar.activeWindow.compact", checked)
+        }
+    }
+    SettingRow {
+        last: true
+        label: "Show on hover"
+        subtext: "Reveal the title when hovering the bar"
+        Toggle {
+            checked: Store.getCfg("bar.activeWindow.showOnHover", true)
+            onToggled: checked => Store.setCfg("bar.activeWindow.showOnHover", checked)
         }
     }
 }

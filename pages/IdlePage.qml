@@ -1,100 +1,92 @@
 import QtQuick
-import QtQuick.Controls
 import ".."
 import "../components"
 
-Column {
-    id: root
-    spacing: 14
+PageBase {
+    id: page
 
-    function ensureIdle() {
-        const c = State.shellConfig;
-        if (!c.general) c.general = {};
-        if (!c.general.idle) c.general.idle = { timeouts: [] };
-    }
-    function timeout(i, def) {
-        const t = State.shellConfig?.general?.idle?.timeouts?.[i];
-        return t ? t.timeout : def;
-    }
-    function setTimeout_(i, v) {
-        root.ensureIdle();
-        const t = State.shellConfig.general.idle.timeouts;
-        if (!t[i])
-            t[i] = [{ timeout: 180, idleAction: "lock" },
-                    { timeout: 300, idleAction: "dpms off", returnAction: "dpms on" },
-                    { timeout: 600, idleAction: ["systemctl", "suspend-then-hibernate"] }][i];
-        t[i].timeout = v;
-        State.saveShell();
+    title: "Idle & Lock"
+    subtitle: "shell.json · general.idle — Caelestia owns idle, dpms and suspend"
+
+    readonly property var defaultTimeouts: [
+        { timeout: 180, idleAction: "lock" },
+        { timeout: 300, idleAction: "dpms off", returnAction: "dpms on" },
+        { timeout: 600, idleAction: ["systemctl", "suspend-then-hibernate"] }
+    ]
+
+    function timeoutValue(i, def) {
+        const t = Store.getCfg(`general.idle.timeouts.${i}.timeout`, undefined);
+        return t ?? def;
     }
 
-    PageHeader { title: "Idle & Lock"; subtitle: "shell.json · general.idle — Caelestia owns idle, dpms and suspend" }
+    function setTimeoutValue(i, v) {
+        const cur = Store.getCfg(`general.idle.timeouts.${i}`, undefined);
+        const entry = cur ?? defaultTimeouts[i];
+        if (entry)
+            Store.setCfg(`general.idle.timeouts.${i}`, Object.assign(JSON.parse(JSON.stringify(entry)), { timeout: v }));
+    }
 
-    ScrollView {
-        width: parent.width
-        height: parent.height - root.spacing - 40
-        contentWidth: availableWidth
-        clip: true
+    SectionHeader { text: "Behaviour"; first: true }
 
-        Column {
-            width: parent.width
-            spacing: 14
+    SettingRow {
+        first: true
+        label: "Lock before sleep"
+        subtext: "Always lock when suspending"
+        Toggle {
+            checked: Store.getCfg("general.idle.lockBeforeSleep", true)
+            onToggled: checked => Store.setCfg("general.idle.lockBeforeSleep", checked)
+        }
+    }
+    SettingRow {
+        label: "Inhibit when audio is playing"
+        subtext: "Don't lock/dim while music or video plays"
+        Toggle {
+            checked: Store.getCfg("general.idle.inhibitWhenAudio", false)
+            onToggled: checked => Store.setCfg("general.idle.inhibitWhenAudio", checked)
+        }
+    }
+    SettingRow {
+        last: true
+        label: "Inhibit when charging"
+        subtext: "Don't lock/dim while plugged in"
+        Toggle {
+            checked: Store.getCfg("general.idle.inhibitWhenCharging", false)
+            onToggled: checked => Store.setCfg("general.idle.inhibitWhenCharging", checked)
+        }
+    }
 
-            Card {
-                title: "Behaviour"
-                SettingRow {
-                    label: "Lock before sleep"
-                    control: Toggle {
-                        checked: State.shellConfig?.general?.idle?.lockBeforeSleep ?? true
-                        onToggled: State.setCfg("general.idle.lockBeforeSleep", checked)
-                    }
-                }
-                SettingRow {
-                    label: "Inhibit when audio is playing"
-                    desc: "Don't lock/dim while music or video plays"
-                    control: Toggle {
-                        checked: State.shellConfig?.general?.idle?.inhibitWhenAudio ?? false
-                        onToggled: State.setCfg("general.idle.inhibitWhenAudio", checked)
-                    }
-                }
-                SettingRow {
-                    label: "Inhibit when charging"
-                    control: Toggle {
-                        checked: State.shellConfig?.general?.idle?.inhibitWhenCharging ?? false
-                        onToggled: State.setCfg("general.idle.inhibitWhenCharging", checked)
-                    }
-                }
-            }
+    SectionHeader { text: "Timeouts" }
 
-            Card {
-                title: "Timeouts (seconds)"
-                SettingRow {
-                    label: "Lock after"
-                    desc: "Shows the Caelestia lock screen"
-                    control: NumBox {
-                        from: 30; to: 3600; stepSize: 30
-                        value: root.timeout(0, 180)
-                        onValueModified: root.setTimeout_(0, value)
-                    }
-                }
-                SettingRow {
-                    label: "Screen off after"
-                    desc: "dpms off (return: dpms on)"
-                    control: NumBox {
-                        from: 60; to: 7200; stepSize: 60
-                        value: root.timeout(1, 300)
-                        onValueModified: root.setTimeout_(1, value)
-                    }
-                }
-                SettingRow {
-                    label: "Suspend after"
-                    desc: "suspend-then-hibernate"
-                    control: NumBox {
-                        from: 120; to: 14400; stepSize: 60
-                        value: root.timeout(2, 600)
-                        onValueModified: root.setTimeout_(2, value)
-                    }
-                }
-            }
+    SettingRow {
+        first: true
+        label: "Lock after"
+        subtext: "Shows the Caelestia lock screen"
+        Stepper {
+            from: 30; to: 3600; stepSize: 30
+            suffix: "s"
+            value: page.timeoutValue(0, 180)
+            onModified: v => page.setTimeoutValue(0, Math.round(v))
+        }
+    }
+    SettingRow {
+        label: "Screen off after"
+        subtext: "dpms off (returns on input)"
+        Stepper {
+            from: 60; to: 7200; stepSize: 60
+            suffix: "s"
+            value: page.timeoutValue(1, 300)
+            onModified: v => page.setTimeoutValue(1, Math.round(v))
+        }
+    }
+    SettingRow {
+        last: true
+        label: "Suspend after"
+        subtext: "suspend-then-hibernate"
+        Stepper {
+            from: 120; to: 14400; stepSize: 60
+            suffix: "s"
+            value: page.timeoutValue(2, 600)
+            onModified: v => page.setTimeoutValue(2, Math.round(v))
         }
     }
 }

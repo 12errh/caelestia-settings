@@ -1,47 +1,72 @@
 import QtQuick
 import ".."
 
-// Nexus-style row: title + optional description on the left, control on the right.
-Item {
+// Caelestia settings row: grouped rounded background, state layer,
+// label + subtext on the left, a control slot on the right.
+Rectangle {
     id: root
 
-    default property alias control: slot.data
     property string label: ""
-    property string desc: ""
+    property string subtext: ""
+    property bool first: false
+    property bool last: false
+    default property alias control: slot.data
+
+    topLeftRadius: first ? Theme.rLarge : Theme.rXSmall
+    topRightRadius: first ? Theme.rLarge : Theme.rXSmall
+    bottomLeftRadius: last ? Theme.rLarge : Theme.rXSmall
+    bottomRightRadius: last ? Theme.rLarge : Theme.rXSmall
+
+    color: Theme.layer(Theme.surfaceContainerHigh, 2)
+
+    Behavior on color { ColorAnimation { duration: 200 } }
 
     width: parent ? parent.width : 0
-    height: Math.max(46, labelCol.implicitHeight + 14)
+    height: Math.max(60, col.implicitHeight + Theme.pLarge)
 
-    Column {
-        id: labelCol
-        anchors.left: parent.left
-        anchors.right: slot.left
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.leftMargin: 6
-        anchors.rightMargin: 12
-        spacing: 2
+    StateLayer {
+        tint: Theme.onSurface
+        topLeftRadiusOverride: root.topLeftRadius
+        topRightRadiusOverride: root.topRightRadius
+        bottomLeftRadiusOverride: root.bottomLeftRadius
+        bottomRightRadiusOverride: root.bottomRightRadius
+    }
 
-        Text { text: root.label; color: Theme.onSurface; font.pixelSize: 13 }
-        Text {
-            visible: root.desc !== ""
-            text: root.desc; color: Theme.onSurfaceVariant
-            font.pixelSize: 11; wrapMode: Text.Wrap; width: parent.width
+    Row {
+        id: row
+        anchors.fill: parent
+        anchors.leftMargin: Theme.pLargeInc
+        anchors.rightMargin: Theme.pLargeInc
+        spacing: Theme.sMedium
+
+        Column {
+            id: col
+            width: parent.width - slot.width - parent.spacing
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Theme.sXSmall
+
+            StyledText {
+                width: parent.width
+                text: root.label
+                font.pixelSize: Theme.fSmaller
+                elide: Text.ElideRight
+            }
+            StyledText {
+                width: parent.width
+                visible: root.subtext !== ""
+                text: root.subtext
+                color: Theme.outline
+                font.pixelSize: Theme.fSmall
+                elide: Text.ElideRight
+                wrapMode: Text.WordWrap
+            }
         }
-    }
 
-    Item {
-        id: slot
-        anchors.right: parent.right
-        anchors.verticalCenter: parent.verticalCenter
-        width: childrenRect.width
-        height: childrenRect.height
-    }
-
-    Rectangle {
-        anchors.bottom: parent.bottom
-        width: parent.width
-        height: 1
-        color: Theme.surfaceHighest
-        opacity: 0.5
+        Item {
+            id: slot
+            anchors.verticalCenter: parent.verticalCenter
+            width: childrenRect.width
+            height: childrenRect.height
+        }
     }
 }

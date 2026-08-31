@@ -11,14 +11,21 @@ if [ "$DIR" != "$EXPECTED" ]; then
     echo "      recommended: git clone <this-repo> $EXPECTED"
 fi
 
+QS_BIN="$(command -v qs || true)"
+if [ -z "$QS_BIN" ]; then
+    echo "error: 'qs' (Quickshell) not found in PATH. Install Quickshell first:" >&2
+    echo "       https://quickshell.outfoxxed.me" >&2
+    exit 1
+fi
+
 mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications" \
          "$HOME/.local/share/icons/hicolor/scalable/apps"
 
 cp "$DIR/assets/caelestia-settings.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/"
 
-cat > "$HOME/.local/bin/caelestia-settings" <<'EOF'
+cat > "$HOME/.local/bin/caelestia-settings" <<EOF
 #!/bin/sh
-exec /usr/local/bin/qs -c caelestia-settings
+exec $QS_BIN -c caelestia-settings
 EOF
 chmod +x "$HOME/.local/bin/caelestia-settings"
 

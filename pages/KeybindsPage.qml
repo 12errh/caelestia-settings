@@ -4,137 +4,248 @@ import Quickshell
 import ".."
 import "../components"
 
-Column {
-    id: root
-    spacing: 14
+PageBase {
+    id: page
 
-    property var allBinds: [...(State.systemBinds ?? []), ...(State.managedBinds ?? [])]
+    title: "Keybinds"
+    subtitle: "Config binds are read-only · managed binds live in keybinds.conf"
 
-    PageHeader {
-        title: "Keybinds"
-        subtitle: "Your binds from hyprland.conf (read-only) + binds this app manages (keybinds.conf)"
+    function openAdd() {
+        dialog.editIndex = -1;
+        dialog.resetFields();
+        dialog.open();
     }
 
+    function openEdit(i) {
+        const b = Store.managedBinds[i];
+        if (!b)
+            return;
+        dialog.editIndex = i;
+        dialog.loadBind(b);
+        dialog.open();
+    }
+
+    // action bar
     Row {
-        anchors.right: parent.right
-        spacing: 10
+        width: parent.width
+        spacing: Theme.sSmall
 
-        PillButton {
-            text: "Add bind"
-            highlighted: true
-            onClicked: addDialog.open()
-        }
-        PillButton {
-            text: "Save & reload Hyprland"
-            onClicked: State.saveBinds()
+        Item { width: parent.width - actions.width - parent.spacing; height: 1 }
+
+        Row {
+            id: actions
+            spacing: Theme.sSmall
+
+            Button {
+                text: "Add bind"
+                icon: "add"
+                onClicked: page.openAdd()
+            }
+            Button {
+                text: "Save & reload"
+                style: 1
+                onClicked: Store.saveBinds()
+            }
         }
     }
 
-    ScrollView {
-        width: parent.width
-        height: parent.height - root.spacing - 150
-        contentWidth: availableWidth
-        clip: true
+    SectionHeader { text: "Bindings" }
 
-        ListView {
-            id: list
-            model: root.allBinds
-            spacing: 6
-            width: parent.width
-            height: parent.height
+    // full list — scrolls with the page
+    Column {
+        width: parent.width
+        spacing: Theme.sXSmall
+
+        Repeater {
+            model: {
+                const all = [...(Store.systemBinds ?? []), ...(Store.managedBinds ?? [])];
+                return all;
+            }
 
             delegate: Rectangle {
+                id: bindRow
+
                 required property var modelData
                 required property int index
-                width: list.width
-                height: 52
-                radius: 14
-                color: modelData.managed ? Theme.surface : Theme.surfaceHigh
 
-                Rectangle {
-                    width: 4; height: parent.height - 12
-                    radius: 2
-                    anchors.left: parent.left
-                    anchors.leftMargin: 6
-                    anchors.verticalCenter: parent.verticalCenter
-                    color: modelData.managed ? Theme.primary : Theme.outline
-                }
+                readonly property int managedIdx: index - (Store.systemBinds ?? []).length
+
+                width: parent.width
+                height: 60
+                radius: Theme.rMedium
+                color: bindRow.modelData.managed
+                       ? Theme.layer(Theme.surfaceContainerHigh, 2)
+                       : Theme.layer(Theme.surfaceContainerLow, 1)
+
+                Behavior on color { ColorAnimation { duration: 200 } }
 
                 Row {
                     anchors.fill: parent
-                    anchors.leftMargin: 18
-                    anchors.rightMargin: 12
-                    spacing: 10
+                    anchors.leftMargin: Theme.pMedium
+                    anchors.rightMargin: Theme.pSmall
+                    spacing: Theme.sMedium
 
-                    Text {
+                    Rectangle {
+                        width: 4
+                        radius: 2
                         anchors.verticalCenter: parent.verticalCenter
-                        width: 190
-                        text: (modelData.mods === "" ? "" : modelData.mods.replace(/\+/g, " + ")) +
-                              (modelData.mods ? " + " : "") + modelData.key
+                        color: bindRow.modelData.managed ? Theme.primary : Theme.outline
+                    }
+
+                    StyledText {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 180
+                        text: (bindRow.modelData.mods ? bindRow.modelData.mods.replace(/\+/g, " + ") + " " : "") + bindRow.modelData.key
                         color: Theme.primary
-                        font.pixelSize: 12
                         font.family: Theme.monoFamily
+                        font.pixelSize: Theme.fSmaller
                         elide: Text.ElideRight
                     }
+
                     Column {
                         anchors.verticalCenter: parent.verticalCenter
-                        width: parent.width - 210 - 80
-                        spacing: 1
-                        Text {
+                        width: parent.width - 180 - 74 - 74 - parent.spacing * 3
+                        spacing: Theme.sXSmall
+
+                        StyledText {
                             width: parent.width
-                            text: modelData.dispatch + (modelData.arg ? "  " + modelData.arg : "")
-                            color: Theme.onSurface
-                            font.pixelSize: 12
+                            text: bindRow.modelData.dispatch + (bindRow.modelData.arg ? " " + bindRow.modelData.arg : "")
+                            font.pixelSize: Theme.fSmaller
                             elide: Text.ElideRight
                         }
-                        Text {
+                        StyledText {
                             width: parent.width
-                            visible: modelData.desc !== ""
-                            text: modelData.desc
-                            color: Theme.onSurfaceVariant
-                            font.pixelSize: 10
+                            visible: bindRow.modelData.desc !== ""
+                            text: bindRow.modelData.desc
+                            color: Theme.outline
+                            font.pixelSize: Theme.fSmall
                             elide: Text.ElideRight
                         }
                     }
-                    Text {
+
+                    StyledText {
+                        width: 62
                         anchors.verticalCenter: parent.verticalCenter
-                        text: modelData.managed ? "managed" : "config"
-                        color: modelData.managed ? Theme.primary : Theme.outline
-                        font.pixelSize: 10
+                        text: bindRow.modelData.managed ? "managed" : "config"
+                        color: bindRow.modelData.managed ? Theme.primary : Theme.outline
+                        font.pixelSize: Theme.fSmall
+                        horizontalAlignment: Text.AlignHCenter
                     }
-                    PillButton {
-                        visible: modelData.managed
+
+                    Item {
+                        width: 62
+                        height: 32
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "✕"
-                        width: 34; height: 30
-                        onClicked: {
-                            const i = index - State.systemBinds.length;
-                            State.managedBinds = State.managedBinds.filter((_, j) => j !== i);
-                            State.saveBinds();
+
+                        Row {
+                            anchors.centerIn: parent
+                            spacing: Theme.sXSmall
+
+                            visible: bindRow.modelData.managed
+
+                            Rectangle {
+                                width: 32
+                                height: 32
+                                radius: Theme.rSmall
+                                color: editHover.hovered ? Theme.secondaryContainer : "transparent"
+
+                                HoverHandler { id: editHover }
+
+                                MatIcon {
+                                    anchors.fill: parent
+                                    anchors.margins: 7
+                                    text: "edit"
+                                    size: 16
+                                    fill: 1
+                                    color: Theme.onSurfaceVariant
+                                }
+                                TapHandler { onTapped: page.openEdit(bindRow.managedIdx) }
+                            }
+
+                            Rectangle {
+                                width: 32
+                                height: 32
+                                radius: Theme.rSmall
+                                color: delHover.hovered ? Theme.errorContainer : "transparent"
+
+                                HoverHandler { id: delHover }
+
+                                MatIcon {
+                                    anchors.fill: parent
+                                    anchors.margins: 7
+                                    text: "close"
+                                    size: 16
+                                    fill: 1
+                                    color: delHover.hovered ? Theme.onErrorContainer : Theme.onSurfaceVariant
+                                }
+                                TapHandler {
+                                    onTapped: {
+                                        Store.managedBinds = Store.managedBinds.filter((_, j) => j !== bindRow.managedIdx);
+                                        Store.saveBinds();
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
         }
+
+        StyledText {
+            visible: !(Store.systemBinds ?? []).length && !(Store.managedBinds ?? []).length
+            width: parent.width
+            topPadding: Theme.pLarge
+            horizontalAlignment: Text.AlignHCenter
+            text: "No keybinds found"
+            color: Theme.outline
+            font.pixelSize: Theme.fSmaller
+        }
     }
 
-    Text {
-        anchors.right: parent.right
-        text: "config binds are edited in hyprland.conf · managed binds live in keybinds.conf"
-        color: Theme.outline
-        font.pixelSize: 10
-    }
-
-    // ---- add dialog -------------------------------------------------------------
+    // ---- add / edit dialog ---------------------------------------------------------
     Popup {
         id: addDialog
-        anchors.centerIn: parent
-        width: 480
-        height: 440
-        modal: true
-        background: Rectangle { radius: 22; color: Theme.surface }
 
-        property string currentMods: {
+        property int editIndex: -1
+
+        anchors.centerIn: parent
+        width: 500
+        height: 520
+        padding: Theme.pLargeInc
+        modal: true
+        closePolicy: Popup.CloseOnEscape
+
+        background: Rectangle {
+            radius: Theme.rXLarge
+            color: Theme.layer(Theme.surfaceContainer, 2)
+            border.width: 1
+            border.color: Theme.outlineVariant
+        }
+
+        function resetFields() {
+            modSuper.on = false;
+            modShift.on = false;
+            modCtrl.on = false;
+            modAlt.on = false;
+            keyCapture.keyText = "";
+            dispPick.value = "exec";
+            argField.text = "";
+            descField.text = "";
+        }
+
+        function loadBind(b) {
+            const mods = (b.mods ?? "").split("+").filter(Boolean);
+            modSuper.on = mods.includes("SUPER");
+            modShift.on = mods.includes("SHIFT");
+            modCtrl.on = mods.includes("CTRL");
+            modAlt.on = mods.includes("ALT");
+            keyCapture.keyText = b.key ?? "";
+            dispPick.value = b.dispatch ?? "exec";
+            argField.text = b.arg ?? "";
+            descField.text = b.desc ?? "";
+        }
+
+        readonly property string currentMods: {
             let m = [];
             if (modSuper.on) m.push("SUPER");
             if (modShift.on) m.push("SHIFT");
@@ -144,89 +255,162 @@ Column {
         }
 
         contentItem: Column {
-            spacing: 12
+            spacing: Theme.sMedium
 
-            Text { text: "Add keybind"; color: Theme.onSurface; font.pixelSize: 15; font.bold: true }
+            StyledText {
+                text: addDialog.editIndex >= 0 ? "Edit keybind" : "Add keybind"
+                font.pixelSize: Theme.fLarger
+                font.weight: Font.Medium
+            }
 
-            Row {
-                spacing: 8
-                PillButton { id: modSuper; property bool on: true; text: "SUPER"; highlighted: on; onClicked: on = !on }
-                PillButton { id: modShift; property bool on: false; text: "SHIFT"; highlighted: on; onClicked: on = !on }
-                PillButton { id: modCtrl; property bool on: false; text: "CTRL"; highlighted: on; onClicked: on = !on }
-                PillButton { id: modAlt; property bool on: false; text: "ALT"; highlighted: on; onClicked: on = !on }
+            // key capture: click, then press the combo
+            Column {
+                width: parent.width
+                spacing: Theme.sXSmall
+
+                StyledText {
+                    text: "Key — click the field, then press the combination"
+                    color: Theme.onSurfaceVariant
+                    font.pixelSize: Theme.fSmall
+                }
+
+                KeyCapture {
+                    id: keyCapture
+                    width: parent.width
+
+                    onModsChanged: {
+                        const mods = keyCapture.mods;
+                        modSuper.on = mods.includes("SUPER");
+                        modShift.on = mods.includes("SHIFT");
+                        modCtrl.on = mods.includes("CTRL");
+                        modAlt.on = mods.includes("ALT");
+                    }
+                }
             }
 
             Row {
-                spacing: 10
+                spacing: Theme.sXSmall
+
+                ModToggle { id: modSuper; label: "SUPER" }
+                ModToggle { id: modShift; label: "SHIFT" }
+                ModToggle { id: modCtrl; label: "CTRL" }
+                ModToggle { id: modAlt; label: "ALT" }
+            }
+
+            Row {
+                spacing: Theme.sMedium
+
                 Column {
-                    spacing: 4
-                    Text { text: "Key"; color: Theme.onSurfaceVariant; font.pixelSize: 10 }
-                    TextField {
-                        id: keyField
-                        placeholderText: "L / Return / code:10"
-                        font.pixelSize: 12
-                        width: 200
-                        color: Theme.onSurface
+                    spacing: Theme.sXSmall
+
+                    StyledText {
+                        text: "Dispatcher"
+                        color: Theme.onSurfaceVariant
+                        font.pixelSize: Theme.fSmall
+                    }
+                    Pick {
+                        id: dispPick
+                        width: 210
+                        model: ["exec", "workspace", "togglefloating", "killactive", "fullscreen", "movetoworkspacesilent", "pin", "togglespecialworkspace"]
+                        value: "exec"
                     }
                 }
                 Column {
-                    spacing: 4
-                    Text { text: "Dispatcher"; color: Theme.onSurfaceVariant; font.pixelSize: 10 }
-                    Pick { id: dispPick; width: 200; model: ["exec", "workspace", "togglefloating", "killactive", "fullscreen", "movetoworkspacesilent", "pin", "togglespecialworkspace"] }
+                    spacing: Theme.sXSmall
+
+                    StyledText {
+                        text: "Argument"
+                        color: Theme.onSurfaceVariant
+                        font.pixelSize: Theme.fSmall
+                    }
+                    TextField {
+                        id: argField
+                        width: 220
+                        placeholder: "command or workspace…"
+                    }
                 }
             }
 
             Column {
-                spacing: 4
                 width: parent.width
-                Text { text: "Argument"; color: Theme.onSurfaceVariant; font.pixelSize: 10 }
-                TextField { id: argField; placeholderText: "command or workspace…"; font.pixelSize: 12; width: parent.width; color: Theme.onSurface }
-            }
-            Column {
-                spacing: 4
-                width: parent.width
-                Text { text: "Description"; color: Theme.onSurfaceVariant; font.pixelSize: 10 }
-                TextField { id: descField; placeholderText: "shown in the list"; font.pixelSize: 12; width: parent.width; color: Theme.onSurface }
+                spacing: Theme.sXSmall
+
+                StyledText {
+                    text: "Description"
+                    color: Theme.onSurfaceVariant
+                    font.pixelSize: Theme.fSmall
+                }
+                TextField {
+                    id: descField
+                    width: parent.width
+                    placeholder: "shown in the list"
+                }
             }
 
-            Text {
+            StyledText {
+                id: conflictText
+
                 width: parent.width
-                visible: conflictText !== ""
-                text: conflictText
+                visible: conflictText.conflict !== ""
+                text: conflictText.conflict
                 color: Theme.error
-                font.pixelSize: 11
+                font.pixelSize: Theme.fSmall
                 wrapMode: Text.Wrap
-                property string conflictText: {
-                    if (keyField.text === "") return "";
-                    const c = State.findConflict(addDialog.currentMods, keyField.text);
-                    return c ? "Conflict: " + c.mods + "+" + c.key + " is already bound to " +
-                               c.dispatch + " " + c.arg + " (" + (c.managed ? "managed" : "in hyprland.conf") + ")" : "";
+
+                readonly property string conflict: {
+                    if (keyCapture.keyText === "")
+                        return "";
+                    const c = Store.findConflict(addDialog.currentMods, keyCapture.keyText, addDialog.editIndex >= 0 ? (Store.systemBinds.length + addDialog.editIndex) : undefined);
+                    return c ? `Already bound to ${c.dispatch} ${c.arg} (${c.managed ? "managed" : "in hyprland.conf"})` : "";
                 }
             }
 
             Row {
-                spacing: 10
+                spacing: Theme.sSmall
                 anchors.right: parent.right
-                PillButton { text: "Cancel"; onClicked: addDialog.close() }
-                PillButton {
-                    text: "Add"
-                    highlighted: true
+
+                Button {
+                    text: "Cancel"
+                    style: 2
+                    onClicked: addDialog.close()
+                }
+                Button {
+                    text: addDialog.editIndex >= 0 ? "Save" : "Add"
                     onClicked: {
-                        const conflict = State.findConflict(addDialog.currentMods, keyField.text);
-                        if (keyField.text === "" || conflict) return;
-                        State.managedBinds = [...State.managedBinds, {
+                        const conflict = Store.findConflict(addDialog.currentMods, keyCapture.keyText, addDialog.editIndex >= 0 ? (Store.systemBinds.length + addDialog.editIndex) : undefined);
+                        if (keyCapture.keyText === "" || conflict)
+                            return;
+                        const bind = {
                             mods: addDialog.currentMods,
-                            key: keyField.text.toUpperCase(),
-                            dispatch: dispPick.currentText,
+                            key: keyCapture.keyText.toUpperCase(),
+                            dispatch: dispPick.value,
                             arg: argField.text.trim(),
                             desc: descField.text.trim(),
                             managed: true
-                        }];
-                        State.saveBinds();
+                        };
+                        if (addDialog.editIndex >= 0) {
+                            const list = [...Store.managedBinds];
+                            list[addDialog.editIndex] = bind;
+                            Store.managedBinds = list;
+                        } else {
+                            Store.managedBinds = [...Store.managedBinds, bind];
+                        }
+                        Store.saveBinds();
                         addDialog.close();
                     }
                 }
             }
         }
+    }
+
+    component ModToggle: Button {
+        id: mt
+
+        property bool on: false
+        property string label: ""
+
+        text: mt.label
+        style: mt.on ? 0 : 1
+        onClicked: mt.on = !mt.on
     }
 }
