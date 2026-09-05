@@ -135,20 +135,31 @@ Singleton {
         return [...out].sort().join("+");
     }
 
+    // Split a bind's "rest" (everything after mods+key) into dispatcher and arg.
+    // Accepts both the canonical comma form ("exec, flatpak run x") and the
+    // legacy space form ("exec flatpak run x") so hand-written binds still read.
+    function splitDispatcher(rest) {
+        rest = rest.trim();
+        const comma = rest.match(/^([^\s,]+)\s*,\s*([\s\S]*)$/);
+        if (comma)
+            return { dispatch: comma[1], arg: comma[2].trim() };
+        const space = rest.match(/^(\S+)\s+([\s\S]*)$/);
+        if (space)
+            return { dispatch: space[1], arg: space[2].trim() };
+        return { dispatch: rest, arg: "" };
+    }
+
     function parseBinds(confText, managed, vars) {
         const res = [];
         confText.split("\n").forEach((l, i) => {
             const m = l.match(/^\s*bind[a-z]*\s*=\s*([^,]+),([^,]+),(.+?)\s*(#.*)?$/);
             if (!m) return;
-            const rest = m[3].trim();
-            const sp = rest.indexOf(" ");
-            const dispatch = sp < 0 ? rest : rest.slice(0, sp);
-            const arg = sp < 0 ? "" : rest.slice(sp + 1).trim();
+            const d = root.splitDispatcher(m[3]);
             res.push({
                 mods: normMods(m[1], vars),
                 key: m[2].trim().toUpperCase(),
-                dispatch,
-                arg,
+                dispatch: d.dispatch,
+                arg: d.arg,
                 desc: (m[4] ?? "").replace(/^#\s*/, "").trim(),
                 line: l.trim(),
                 managed
@@ -166,7 +177,11 @@ Singleton {
         let t = "# Keybinds managed by caelestia-settings\n";
         t += "# Hand edits are fine, but the settings app may rewrite this file.\n\n";
         managedBinds.forEach(b => {
-            const line = `bind = ${b.mods || ""}, ${b.key}, ${b.dispatch}${b.arg ? " " + b.arg : ""}`;
+            // Hyprland treats everything after the second comma as the dispatcher
+            // name, so dispatcher args MUST be comma-separated: "exec, cmd args".
+            // A space ("exec cmd args") makes Hyprland look for a dispatcher called
+            // "exec cmd args" and fail the whole file.
+            const line = `bind = ${b.mods || ""}, ${b.key}, ${b.dispatch}${b.arg ? ", " + b.arg : ""}`;
             t += line + (b.desc ? `  # ${b.desc}` : "") + "\n";
         });
         return t;

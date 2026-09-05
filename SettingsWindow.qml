@@ -175,7 +175,7 @@ FloatingWindow {
                 id: navCol
                 anchors.fill: parent
                 anchors.margins: Theme.pMedium
-                spacing: Theme.sXSmall
+                spacing: Theme.sSmall
 
                 Repeater {
                     id: navList
@@ -197,7 +197,7 @@ FloatingWindow {
                         readonly property bool isCurrent: pages.currentIndex === index
 
                         width: navCol.width
-                        height: layout.implicitHeight + Theme.pMedium
+                        height: layout.implicitHeight + Theme.pLargeInc
                         radius: Theme.rLarge
 
                         color: isCurrent

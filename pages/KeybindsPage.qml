@@ -41,7 +41,9 @@ PageBase {
 
             background: Rectangle {
                 radius: Theme.rXLarge
-                color: Theme.layer(Theme.surfaceContainer, 2)
+                // near-opaque floating surface so the form stays readable over
+                // the page + window transparency behind it
+                color: Theme.float(Theme.surfaceContainer, 2)
                 border.width: 1
                 border.color: Theme.outlineVariant
             }
@@ -68,6 +70,10 @@ PageBase {
                 argField.text = b.arg ?? "";
                 descField.text = b.desc ?? "";
             }
+
+            // start with the key field focused so the combo can be pressed
+            // straight away, then jump to the argument field once captured
+            onOpened: keyCapture.forceActiveFocus()
 
             readonly property string currentMods: {
                 let m = [];
@@ -109,6 +115,8 @@ PageBase {
                             modCtrl.on = mods.includes("CTRL");
                             modAlt.on = mods.includes("ALT");
                         }
+
+                        onCaptured: argField.forceActiveFocus()
                     }
                 }
 
@@ -256,7 +264,7 @@ PageBase {
     // full list — scrolls with the page
     Column {
         width: parent.width
-        spacing: Theme.sXSmall
+        spacing: Theme.sSmall
 
         Repeater {
             model: {

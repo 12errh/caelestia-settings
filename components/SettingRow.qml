@@ -8,28 +8,28 @@ Rectangle {
 
     property string label: ""
     property string subtext: ""
-    property bool first: false
+    property bool first: false   // kept for callers; rows are now standalone cards
     property bool last: false
     default property alias control: slot.data
 
-    topLeftRadius: first ? Theme.rLarge : Theme.rXSmall
-    topRightRadius: first ? Theme.rLarge : Theme.rXSmall
-    bottomLeftRadius: last ? Theme.rLarge : Theme.rXSmall
-    bottomRightRadius: last ? Theme.rLarge : Theme.rXSmall
+    // Every row is its own card: full rounding regardless of position in the
+    // group — cards are separated by the page column spacing, so grouped
+    // corner logic would look broken. `first`/`last` are kept for callers.
+    radius: Theme.rLarge
 
     color: Theme.layer(Theme.surfaceContainerHigh, 2)
 
     Behavior on color { ColorAnimation { duration: 200 } }
 
     width: parent ? parent.width : 0
-    height: Math.max(60, col.implicitHeight + Theme.pLarge)
+    height: Math.max(64, col.implicitHeight + Theme.pLargeInc)
 
     StateLayer {
         tint: Theme.onSurface
-        topLeftRadiusOverride: root.topLeftRadius
-        topRightRadiusOverride: root.topRightRadius
-        bottomLeftRadiusOverride: root.bottomLeftRadius
-        bottomRightRadiusOverride: root.bottomRightRadius
+        topLeftRadiusOverride: Theme.rLarge
+        topRightRadiusOverride: Theme.rLarge
+        bottomLeftRadiusOverride: Theme.rLarge
+        bottomRightRadiusOverride: Theme.rLarge
     }
 
     Row {

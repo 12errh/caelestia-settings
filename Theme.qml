@@ -75,6 +75,17 @@ Singleton {
         );
     }
 
+    // Floating surfaces (dialogs, popups, menus) sit on top of the whole page and
+    // must stay legible over whatever is behind them, so they use near-opaque
+    // alpha instead of the normal per-layer transparency. Brightness still scales
+    // with n so raised panels read the same as Theme.layer().
+    function float(c: color, n: int): color {
+        if (!trEnabled)
+            return c;
+        const l = layer(c, n);
+        return Qt.rgba(l.r, l.g, l.b, 0.96);
+    }
+
     function on(c: color): color {
         if (c.hslLightness < 0.5)
             return Qt.hsla(c.hslHue, c.hslSaturation, 0.9, 1);

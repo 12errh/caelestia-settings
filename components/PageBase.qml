@@ -27,7 +27,7 @@ Item {
         id: header
         anchors.horizontalCenter: parent.horizontalCenter
         width: root.cappedWidth
-        topPadding: Theme.pLargeInc
+        topPadding: Theme.pXLarge
         spacing: Theme.sXSmall
 
         StyledText {
@@ -63,7 +63,7 @@ Item {
         Column {
             id: contentCol
             width: parent.width
-            spacing: 0
+            spacing: Theme.sSmall
         }
     }
 

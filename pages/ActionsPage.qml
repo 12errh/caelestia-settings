@@ -14,6 +14,25 @@ PageBase {
     property string cfgErrText: ""
     readonly property bool hasCfgErr: cfgErrText !== ""
 
+    // Copy the reported errors to the system clipboard. QML has no direct
+    // clipboard API, so we route through an off-screen TextEdit, which
+    // writes the selection via Qt's clipboard.
+    function copyErrors() {
+        const t = errorsView.text;
+        if (!t)
+            return;
+        try {
+            const input = Qt.createQmlObject("import QtQuick; TextEdit {}", page, "errorCopyProxy");
+            input.text = t;
+            input.selectAll();
+            input.copy();
+            input.destroy();
+            Store.toast("Config errors copied to clipboard");
+        } catch (e) {
+            Store.toast("Couldn't copy to clipboard");
+        }
+    }
+
     SectionHeader { text: "Theme"; first: true }
 
     SettingRow {
@@ -91,7 +110,7 @@ PageBase {
         property bool checkedOnce: false
 
         width: parent.width
-        height: 140
+        height: 150
         radius: Theme.rLarge
         color: Theme.layer(Theme.surfaceContainerLow, 1)
         clip: true
@@ -117,13 +136,39 @@ PageBase {
 
             StyledText {
                 id: errorsView
-                width: parent.width - (errBox.checkedOnce ? 26 : 0)
+                width: parent.width - (errBox.checkedOnce ? 26 : 0) - (page.hasCfgErr ? 36 : 0)
                 height: parent.height
                 verticalAlignment: Text.AlignTop
                 wrapMode: Text.WrapAnywhere
                 text: "Press Run to check your Hyprland config for errors."
                 color: Theme.onSurfaceVariant
                 font.pixelSize: Theme.fSmall
+            }
+
+            Item {
+                width: page.hasCfgErr ? 28 : 0
+                height: 28
+                visible: page.hasCfgErr
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: Theme.rSmall
+                    color: copyHover.hovered ? Theme.secondaryContainer : "transparent"
+
+                    Behavior on color { ColorAnimation { duration: 120 } }
+
+                    MatIcon {
+                        anchors.fill: parent
+                        anchors.margins: 5
+                        text: "content_copy"
+                        size: 16
+                        fill: 1
+                        color: copyHover.hovered ? Theme.onSecondaryContainer : Theme.onSurfaceVariant
+                    }
+                }
+
+                HoverHandler { id: copyHover }
+                TapHandler { onTapped: page.copyErrors() }
             }
         }
     }
