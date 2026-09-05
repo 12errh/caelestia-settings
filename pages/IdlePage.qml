@@ -7,6 +7,7 @@ PageBase {
 
     title: "Idle & Lock"
     subtitle: "shell.json · general.idle — Caelestia owns idle, dpms and suspend"
+    icon: "bedtime"
 
     readonly property var defaultTimeouts: [
         { timeout: 180, idleAction: "lock" },

@@ -5,6 +5,7 @@ import "../components"
 PageBase {
     title: "Bar & Panels"
     subtitle: "shell.json · bar layout, workspaces, clock and tray"
+    icon: "dock_to_bottom"
 
     SectionHeader { text: "Bar entries (left to right)"; first: true }
 

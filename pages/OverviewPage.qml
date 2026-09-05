@@ -9,6 +9,7 @@ PageBase {
 
     title: "Overview"
     subtitle: "What your shell is running right now"
+    icon: "home"
 
     property string shellVer: "…"
     property string qsVer: "…"

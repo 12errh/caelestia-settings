@@ -10,6 +10,7 @@ PageBase {
 
     title: "Keybinds"
     subtitle: "Config binds are read-only · managed binds live in keybinds.conf"
+    icon: "keyboard_keys"
 
     function openAdd() {
         addDialog.editIndex = -1;

@@ -7,6 +7,7 @@ PageBase {
 
     title: "Appearance"
     subtitle: "shell.json · the shell reloads live when you save"
+    icon: "palette"
 
     SectionHeader { text: "Transparency"; first: true }
 

@@ -86,6 +86,12 @@ Singleton {
         return Qt.rgba(l.r, l.g, l.b, 0.96);
     }
 
+    // The main content "sheet" that settings pages float inside. Shared by the
+    // window's sheet and the sticky per-page header so scrolled content occludes.
+    function surfacePanel(): color {
+        return Theme.float(Theme.surfaceContainerLow, 2);
+    }
+
     function on(c: color): color {
         if (c.hslLightness < 0.5)
             return Qt.hsla(c.hslHue, c.hslSaturation, 0.9, 1);
@@ -133,6 +139,7 @@ Singleton {
     readonly property int fLarger: Math.round(15 * fontScale)
     readonly property int fLarge: Math.round(18 * fontScale)
     readonly property int fXLarge: Math.round(28 * fontScale)
+    readonly property int fHero: Math.round(34 * fontScale)
 
     // ---- Live scheme loading ----------------------------------------------------
     function loadFromScheme(json): void {

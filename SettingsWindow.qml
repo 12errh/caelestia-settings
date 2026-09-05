@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
 import "."
@@ -10,12 +11,30 @@ import "pages"
 FloatingWindow {
     id: root
 
-    implicitWidth: 1000
-    implicitHeight: 660
-    minimumSize: Qt.size(820, 540)
+    implicitWidth: 1040
+    implicitHeight: 700
+    minimumSize: Qt.size(860, 560)
     title: "Caelestia Settings"
     color: Theme.layer(Theme.background, 0)
     visible: true
+
+    // pages shown by the dock, in order
+    property var dockEntries: [
+        { icon: "home", label: "Overview", page: 0 },
+        { icon: "palette", label: "Appearance", page: 1 },
+        { icon: "dock_to_bottom", label: "Bar & Panels", page: 2 },
+        { icon: "bedtime", label: "Idle & Lock", page: 3 },
+        { icon: "keyboard_keys", label: "Keybinds", page: 4 },
+        { icon: "bolt", label: "Quick Actions", page: 5 }
+    ]
+
+    property int current: 0
+
+    property var pagesList: []
+
+    Component.onCompleted: {
+        pagesList = [overview, appearance, barPage, idlePage, keybinds, actions];
+    }
 
     Component.onDestruction: Store.flush()
 
@@ -27,14 +46,199 @@ FloatingWindow {
         Store.toast("Hidden — restore: hyprctl dispatch togglespecialworkspace caelestia-settings");
     }
 
-    // IPC: control the window from the CLI
-    // e.g. qs -c caelestia-settings ipc call window maximize
+    // ---- switch pages with a clean crossfade (no stacked/ghost pages) ----------
+    function navTo(i) {
+        if (i < 0 || i >= root.pagesList.length)
+            return;
+        if (i === root.current)
+            return;
+
+        const list = root.pagesList;
+        const inn = list[i];
+        root.current = i;
+
+        // hide everything first so pages can never pile on top of each other
+        for (let k = 0; k < list.length; k++) {
+            const p = list[k];
+            p.visible = false;
+            p.enabled = false;
+            p.opacity = 0;
+        }
+
+        // start the incoming page from the top and fade it in
+        if (inn.flick)
+            inn.flick.contentY = 0;
+        inn.visible = true;
+        inn.enabled = true;
+        inn.opacity = 0;
+        pageFade.target = inn;
+        pageFade.start();
+    }
+
+    // background drag surface: press anywhere that isn't a control to move
+    MouseArea {
+        id: bgDrag
+        anchors.fill: parent
+        onPressed: root.startSystemMove()
+        onDoubleClicked: root.maximized = !root.maximized
+    }
+
+    // ---- the panel: one continuous surface that fills the whole window,
+    // with a single pill-shaped notch cut into the top centre for the dock.
+    // Drawn as one path (no seams, no filler boxes) so it reads as a solid,
+    // natural sheet. ---------------------------------------------------------
+    property real notchPadX: 6            // tight horizontal gap around the dock
+    property real notchPadBottom: 14      // gap below the dock capsule (the "dip")
+
+    Shape {
+        id: panel
+        anchors.fill: parent
+        antialiasing: true
+
+        readonly property real holeX: dock.x - root.notchPadX
+        readonly property real holeY: Math.max(2, dock.y - 2)
+        readonly property real holeW: dock.width + root.notchPadX * 2
+        readonly property real holeH: dock.y + dock.height + root.notchPadBottom - panel.holeY
+        // match the dock capsule's own end radius so the cut hugs it evenly
+        readonly property real holeR: Math.round(dock.height / 2)
+
+        // where content starts: right below the notch
+        readonly property real contentTop: panel.holeY + panel.holeH + 8
+
+        ShapePath {
+            fillColor: Theme.surfacePanel()
+            strokeColor: "transparent"
+            fillRule: ShapePath.OddEvenFill
+
+            // outer boundary = the full window (reaches every corner exactly)
+            startX: 0
+            startY: 0
+            PathLine { x: panel.width; y: 0 }
+            PathLine { x: panel.width; y: panel.height }
+            PathLine { x: 0; y: panel.height }
+            PathLine { x: 0; y: 0 }
+
+            // notch cut-out: a rounded pill around the dock
+            PathMove { x: panel.holeX + panel.holeR; y: panel.holeY }
+            PathLine { x: panel.holeX + panel.holeW - panel.holeR; y: panel.holeY }
+            PathArc { x: panel.holeX + panel.holeW; y: panel.holeY + panel.holeR; radiusX: panel.holeR; radiusY: panel.holeR }
+            PathLine { x: panel.holeX + panel.holeW; y: panel.holeY + panel.holeH - panel.holeR }
+            PathArc { x: panel.holeX + panel.holeW - panel.holeR; y: panel.holeY + panel.holeH; radiusX: panel.holeR; radiusY: panel.holeR }
+            PathLine { x: panel.holeX + panel.holeR; y: panel.holeY + panel.holeH }
+            PathArc { x: panel.holeX; y: panel.holeY + panel.holeH - panel.holeR; radiusX: panel.holeR; radiusY: panel.holeR }
+            PathLine { x: panel.holeX; y: panel.holeY + panel.holeR }
+            PathArc { x: panel.holeX + panel.holeR; y: panel.holeY; radiusX: panel.holeR; radiusY: panel.holeR }
+        }
+    }
+
+    // content area: sits below the notch, inside the panel
+    Item {
+        id: pageHost
+        anchors.left: parent.left
+        anchors.leftMargin: 16
+        anchors.right: parent.right
+        anchors.rightMargin: 16
+        anchors.top: parent.top
+        anchors.topMargin: panel.contentTop
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 12
+
+        OverviewPage { id: overview; anchors.fill: parent; z: 2 }
+        AppearancePage { id: appearance; anchors.fill: parent; visible: false; enabled: false; opacity: 0 }
+        BarPage { id: barPage; anchors.fill: parent; visible: false; enabled: false; opacity: 0 }
+        IdlePage { id: idlePage; anchors.fill: parent; visible: false; enabled: false; opacity: 0 }
+        KeybindsPage { id: keybinds; anchors.fill: parent; visible: false; enabled: false; opacity: 0 }
+        ActionsPage { id: actions; anchors.fill: parent; visible: false; enabled: false; opacity: 0 }
+
+        NumberAnimation {
+            id: pageFade
+            property: "opacity"
+            from: 0
+            to: 1
+            duration: 230
+            easing.type: Easing.OutCubic
+        }
+    }
+
+    // ---- dock: floats inside the notch cut into the panel -----------------------
+    TopDock {
+        id: dock
+        anchors.top: parent.top
+        anchors.topMargin: 6
+        anchors.horizontalCenter: parent.horizontalCenter
+        entries: root.dockEntries
+        currentIndex: root.current
+        onActivate: i => root.navTo(i)
+    }
+
+    // ---- window controls (glass circles, top-right over the panel) --------------
+    Row {
+        id: windowButtons
+        anchors.top: parent.top
+        anchors.topMargin: 14
+        anchors.right: parent.right
+        anchors.rightMargin: 14
+        spacing: Theme.sXSmall
+
+        WindowCtrlButton {
+            icon: "remove"
+            onClicked: root.minimizeWindow()
+        }
+        WindowCtrlButton {
+            icon: root.maximized ? "filter_none" : "crop_square"
+            onClicked: root.maximized = !root.maximized
+        }
+        WindowCtrlButton {
+            icon: "close"
+            hoverColor: Theme.error
+            onClickColor: Theme.onError
+            onClicked: Qt.quit()
+        }
+    }
+
+    component WindowCtrlButton: Item {
+        id: wcb
+
+        property string icon: ""
+        property color hoverColor: Theme.onSurface
+        property color onClickColor: Theme.onSurface
+        signal clicked
+
+        width: 30
+        height: 30
+
+        Rectangle {
+            anchors.fill: parent
+            radius: width / 2
+            color: hover.hovered
+                   ? Qt.rgba(wcb.hoverColor.r, wcb.hoverColor.g, wcb.hoverColor.b, 0.16)
+                   : Theme.layer(Theme.surfaceContainerHighest, 2)
+            Behavior on color { ColorAnimation { duration: 120 } }
+        }
+
+        MatIcon {
+            anchors.fill: parent
+            anchors.margins: 6
+            text: wcb.icon
+            size: 17
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            color: hover.hovered ? wcb.onClickColor : Theme.onSurfaceVariant
+            Behavior on color { ColorAnimation { duration: 120 } }
+        }
+
+        HoverHandler { id: hover }
+        TapHandler { onTapped: wcb.clicked() }
+    }
+
+    // ---- IPC handlers ----------------------------------------------------------
     IpcHandler {
         target: "window"
 
         function maximize(): void { root.maximized = !root.maximized; }
         function close(): void { Qt.quit(); }
         function toast(msg: string): void { Store.toast(msg); }
+        function page(n: int): void { root.navTo(n); }
     }
 
     // IPC: read/write shell.json values from the CLI
@@ -47,264 +251,6 @@ FloatingWindow {
             let v;
             try { v = JSON.parse(value); } catch (e) { v = value; }
             Store.setCfg(path, v);
-        }
-    }
-
-    // ---- window chrome --------------------------------------------------------
-    Rectangle {
-        id: chrome
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
-        height: 48
-        color: "transparent"
-
-        MouseArea {
-            anchors.fill: parent
-            anchors.rightMargin: windowButtons.width + Theme.sMedium
-            onPressed: root.startSystemMove()
-            onDoubleClicked: root.maximized = !root.maximized
-        }
-
-        Row {
-            anchors.left: parent.left
-            anchors.leftMargin: Theme.pLargeInc
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Theme.sSmall
-
-            Rectangle {
-                width: 28
-                height: 28
-                radius: width / 2
-                color: Theme.primaryContainer
-                anchors.verticalCenter: parent.verticalCenter
-
-                MatIcon {
-                    anchors.fill: parent
-                    anchors.margins: 5
-                    text: "settings"
-                    size: 16
-                    fill: 1
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                    color: Theme.onPrimaryContainer
-                }
-            }
-
-            StyledText {
-                anchors.verticalCenter: parent.verticalCenter
-                text: "Caelestia Settings"
-                font.pixelSize: Theme.fNormal
-                font.weight: Font.Medium
-            }
-        }
-
-        Row {
-            id: windowButtons
-            anchors.right: parent.right
-            anchors.rightMargin: Theme.sSmall
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Theme.sXSmall
-
-            WindowCtrlButton {
-                icon: "remove"
-                onClicked: root.minimizeWindow()
-            }
-            WindowCtrlButton {
-                icon: root.maximized ? "filter_none" : "crop_square"
-                onClicked: root.maximized = !root.maximized
-            }
-            WindowCtrlButton {
-                icon: "close"
-                hoverColor: Theme.error
-                onClickColor: Theme.onError
-                onClicked: Qt.quit()
-            }
-        }
-    }
-
-    component WindowCtrlButton: Item {
-        id: wcb
-
-        property string icon: ""
-        property color hoverColor: Theme.onSurface
-        property color onClickColor: Theme.onSurface
-        signal clicked
-
-        width: 32
-        height: 32
-
-        Rectangle {
-            anchors.fill: parent
-            radius: width / 2
-            color: hover.hovered
-                   ? Qt.rgba(wcb.hoverColor.r, wcb.hoverColor.g, wcb.hoverColor.b, 0.15)
-                   : "transparent"
-            Behavior on color { ColorAnimation { duration: 120 } }
-        }
-
-        MatIcon {
-            anchors.fill: parent
-            anchors.margins: 7
-            text: wcb.icon
-            size: 18
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-            color: hover.hovered ? wcb.onClickColor : Theme.onSurfaceVariant
-            Behavior on color { ColorAnimation { duration: 120 } }
-        }
-
-        HoverHandler { id: hover }
-        TapHandler { onTapped: wcb.clicked() }
-    }
-
-    // ---- body: nav + content ---------------------------------------------------
-    Row {
-        anchors.top: chrome.bottom
-        anchors.bottom: parent.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-
-        // nav pane (Nexus NavLocations style)
-        Rectangle {
-            width: 260
-            height: parent.height
-            color: "transparent"
-
-            Column {
-                id: navCol
-                anchors.fill: parent
-                anchors.margins: Theme.pMedium
-                spacing: Theme.sSmall
-
-                Repeater {
-                    id: navList
-
-                    model: [
-                        { page: 0, icon: "home", label: "Overview", desc: "System & versions" },
-                        { page: 1, icon: "palette", label: "Appearance", desc: "Transparency, scales, fonts" },
-                        { page: 2, icon: "dock_to_bottom", label: "Bar & Panels", desc: "Bar entries and icons" },
-                        { page: 3, icon: "bedtime", label: "Idle & Lock", desc: "Timeouts and inhibition" },
-                        { page: 4, icon: "keyboard_keys", label: "Keybinds", desc: "Hyprland bindings" },
-                        { page: 5, icon: "bolt", label: "Quick Actions", desc: "Theme and services" }
-                    ]
-
-                    delegate: Rectangle {
-                        id: navItem
-
-                        required property var modelData
-                        required property int index
-                        readonly property bool isCurrent: pages.currentIndex === index
-
-                        width: navCol.width
-                        height: layout.implicitHeight + Theme.pLargeInc
-                        radius: Theme.rLarge
-
-                        color: isCurrent
-                               ? Theme.secondaryContainer
-                               : hover.hovered ? Theme.layer(Theme.surfaceContainerHigh, 2) : "transparent"
-
-                        Behavior on color { ColorAnimation { duration: 200 } }
-
-                        StateLayer {
-                            tint: navItem.isCurrent ? Theme.onSecondaryContainer : Theme.onSurface
-                            topLeftRadiusOverride: Theme.rLarge
-                            topRightRadiusOverride: Theme.rLarge
-                            bottomLeftRadiusOverride: Theme.rLarge
-                            bottomRightRadiusOverride: Theme.rLarge
-                        }
-
-                        Row {
-                            id: layout
-                            anchors.fill: parent
-                            anchors.margins: Theme.pMedium
-                            spacing: Theme.sMedium
-
-                            Rectangle {
-                                id: iconCircle
-                                width: height
-                                height: Theme.fLarger + Theme.pSmall
-                                radius: width / 2
-                                anchors.verticalCenter: parent.verticalCenter
-                                color: navItem.isCurrent ? Theme.primary : Theme.secondaryContainer
-
-                                MatIcon {
-                                    anchors.fill: parent
-                                    anchors.margins: 2
-                                    text: navItem.modelData.icon
-                                    size: 18
-                                    fill: 1
-                                    horizontalAlignment: Text.AlignHCenter
-                                    verticalAlignment: Text.AlignVCenter
-                                    color: navItem.isCurrent ? Theme.onPrimary : Theme.onSecondaryContainer
-                                }
-                            }
-
-                            Column {
-                                width: parent.width - iconCircle.width - parent.spacing
-                                anchors.verticalCenter: parent.verticalCenter
-                                spacing: Theme.sXSmall
-
-                                StyledText {
-                                    width: parent.width
-                                    text: navItem.modelData.label
-                                    font.pixelSize: Theme.fSmaller
-                                    font.weight: navItem.isCurrent ? Font.Medium : Font.Normal
-                                    elide: Text.ElideRight
-                                    color: navItem.isCurrent ? Theme.onSecondaryContainer : Theme.onSurface
-                                }
-                                StyledText {
-                                    width: parent.width
-                                    text: navItem.modelData.desc
-                                    color: Theme.onSurfaceVariant
-                                    font.pixelSize: Theme.fSmall
-                                    elide: Text.ElideRight
-                                }
-                            }
-                        }
-
-                        HoverHandler { id: hover }
-                        TapHandler { onTapped: pages.currentIndex = navItem.index }
-                    }
-                }
-
-                Item { width: 1; height: Theme.pSmall }
-
-                StyledText {
-                    visible: false // reserved
-                    text: Store.shellLoaded ? "shell.json loaded" : "loading…"
-                    color: Theme.outline
-                    font.pixelSize: Theme.fSmall
-                }
-            }
-        }
-
-        // vertical divider
-        Rectangle {
-            width: 1
-            height: parent.height
-            color: Theme.outlineVariant
-            opacity: 0.6
-        }
-
-        // content
-        Rectangle {
-            width: parent.width - 260 - 1
-            height: parent.height
-            color: "transparent"
-
-            StackLayout {
-                id: pages
-                anchors.fill: parent
-                currentIndex: 0
-
-                OverviewPage {}
-                AppearancePage {}
-                BarPage {}
-                IdlePage {}
-                KeybindsPage {}
-                ActionsPage {}
-            }
         }
     }
 

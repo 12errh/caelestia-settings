@@ -10,6 +10,7 @@ PageBase {
 
     title: "Quick Actions"
     subtitle: "Theme, service and maintenance actions"
+    icon: "bolt"
 
     property string cfgErrText: ""
     readonly property bool hasCfgErr: cfgErrText !== ""
